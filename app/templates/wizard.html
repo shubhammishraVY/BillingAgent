@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Billing Configuration Wizard</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
+    <style>
+        .step-indicator {
+            transition: all 0.3s ease;
+        }
+
+        .step-indicator.active {
+            background: #3B82F6;
+            color: white;
+        }
+
+        .step-indicator.completed {
+            background: #10B981;
+            color: white;
+        }
+
+        .wizard-step {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .wizard-step.active {
+            display: block;
+            opacity: 1;
+        }
+
+        .option-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .option-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .option-card.selected {
+            border-color: #3B82F6;
+            background: #EFF6FF;
+        }
+
+        .ai-badge {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+
+        <!-- Progress Bar -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="step-indicator active w-10 h-10 rounded-full flex items-center justify-center font-bold"
+                    id="step-ind-1">1</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-2">2</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-3">3</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-4">4</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-5">5</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-6">6</div>
+                <div class="flex-1 h-1 bg-gray-200 mx-2"></div>
+                <div class="step-indicator w-10 h-10 rounded-full flex items-center justify-center font-bold bg-gray-200"
+                    id="step-ind-7">7</div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-600">
+                <span>Field</span>
+                <span>Unit</span>
+                <span>Aggregate</span>
+                <span>Policy</span>
+                <span>Charges</span>
+                <span>Dates</span>
+                <span>Preview</span>
+            </div>
+        </div>
+
+        <!-- Wizard Container -->
+        <div class="bg-white rounded-xl shadow-lg p-8">
+
+            <!-- Step 1: Field Selection -->
+            <div id="step-1" class="wizard-step active">
+                <h2 class="text-3xl font-bold mb-2">Select Billable Field</h2>
+                <p class="text-gray-600 mb-6">Which field contains the quantity you want to bill for?</p>
+                <div id="field-options-container" class="space-y-3">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="mt-6 flex justify-end">
+                    <button onclick="nextStep(1)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+                        id="step-1-next" disabled>
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Unit Conversion -->
+            <div id="step-2" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Unit Conversion</h2>
+                <p class="text-gray-600 mb-6">What unit is <span id="selected-field-name"
+                        class="font-semibold text-blue-600"></span> measured in?</p>
+                <div id="unit-options-container" class="space-y-3">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(2)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <button onclick="nextStep(2)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+                        id="step-2-next" disabled>
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 3: Aggregation Method -->
+            <div id="step-3" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Aggregation Method</h2>
+                <p class="text-gray-600 mb-6">How should we calculate the total billable units?</p>
+                <div id="aggregation-options-container" class="space-y-3">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(3)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <button onclick="nextStep(3)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+                        id="step-3-next" disabled>
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 4: Billing Policy -->
+            <div id="step-4" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Billing Policy</h2>
+                <p class="text-gray-600 mb-6">How do you charge for these units?</p>
+                <div id="policy-options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div id="policy-config-container" class="bg-gray-50 rounded-lg p-6 mb-6 hidden">
+                    <!-- Dynamic config based on selected policy -->
+                </div>
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(4)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <button onclick="nextStep(4)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+                        id="step-4-next" disabled>
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 5: Additional Charges -->
+            <div id="step-5" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Additional Charges</h2>
+                <p class="text-gray-600 mb-6">Any extra fees, discounts, or taxes?</p>
+                <div id="charges-options-container" class="space-y-4">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(5)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <button onclick="nextStep(5)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium">
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 6: Date Filtering -->
+            <div id="step-6" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Date Filtering</h2>
+                <p class="text-gray-600 mb-6">Which field contains the transaction date?</p>
+                <div id="date-options-container" class="space-y-3 mb-6">
+                    <!-- Options will be loaded here -->
+                </div>
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <label class="block text-sm font-medium mb-2">Default Billing Period</label>
+                    <select id="billing-period" class="w-full border-2 border-gray-300 rounded-lg p-3">
+                        <option value="previous_month">Previous Month (default)</option>
+                        <option value="current_month">Current Month</option>
+                        <option value="custom">Custom Date Range</option>
+                        <option value="client_specified">Let client specify when generating</option>
+                    </select>
+                </div>
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(6)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <button onclick="nextStep(6)"
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+                        id="step-6-next" disabled>
+                        Next Step →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 7: Preview & Confirmation -->
+            <div id="step-7" class="wizard-step">
+                <h2 class="text-3xl font-bold mb-2">Preview & Confirm</h2>
+                <p class="text-gray-600 mb-6">Review your configuration and see a sample calculation</p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Configuration Summary -->
+                    <div class="bg-gradient-to-br from-blue-50 to-purple-50 rounded-lg p-6">
+                        <h3 class="text-xl font-semibold mb-4">📋 Configuration Summary</h3>
+                        <div id="config-summary" class="space-y-2 text-sm">
+                            <!-- Will be populated -->
+                        </div>
+                    </div>
+
+                    <!-- Sample Calculation -->
+                    <div class="bg-gradient-to-br from-green-50 to-blue-50 rounded-lg p-6">
+                        <h3 class="text-xl font-semibold mb-4">💰 Sample Calculation</h3>
+                        <div id="calculation-preview" class="space-y-2 text-sm">
+                            <!-- Will be populated -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-between">
+                    <button onclick="prevStep(7)"
+                        class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+                        ← Previous
+                    </button>
+                    <div class="flex gap-3">
+                        <button onclick="editConfiguration()"
+                            class="bg-yellow-500 text-white px-6 py-3 rounded-lg hover:bg-yellow-600 transition font-medium">
+                            ✎ Edit Configuration
+                        </button>
+                        <button onclick="saveConfiguration()"
+                            class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition font-medium">
+                            ✓ Save & Finish
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let currentStep = 1;
+        let wizardConfig = {};
+        let analysisResults = {};
+        let sampleData = [];
+
+        // Load analysis results from previous page
+        function loadAnalysisResults() {
+            const stored = sessionStorage.getItem('analysisResults');
+            if (!stored) {
+                alert('No analysis data found. Please go back and analyze your data first.');
+                window.location.href = '/data-discovery';
+                return;
+            }
+
+            const data = JSON.parse(stored);
+            analysisResults = data.analysis;
+            sampleData = data.sample_data || [];
+
+            // Load first step
+            loadStep1();
+        }
+
+        // Step 1: Field Selection
+        async function loadStep1() {
+            try {
+                const response = await fetch('/api/wizard/step/field-selection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'field_selection',
+                        analysis_results: analysisResults
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                renderFieldOptions(result.data);
+            } catch (error) {
+                alert('Error loading field options: ' + error.message);
+            }
+        }
+
+        function renderFieldOptions(data) {
+            const container = document.getElementById('field-options-container');
+            let html = '';
+
+            data.options.forEach((option, index) => {
+                const isCount = option.field_name === '__record_count__';
+                const suggestedBadge = option.is_ai_suggested ?
+                    '<span class="ai-badge bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full ml-2">✨ AI Suggested</span>' : '';
+
+                html += `
+          <div class="option-card border-2 border-gray-200 rounded-lg p-4" onclick="selectField('${option.field_name}', ${index})">
+            <div class="flex items-start justify-between mb-2">
+              <div class="flex items-center">
+                <input type="radio" name="billable-field" value="${option.field_name}" class="mr-3">
+                <div>
+                  <h4 class="font-semibold text-lg">${isCount ? '📊 Count Records' : option.field_name}</h4>
+                  ${suggestedBadge}
+                </div>
+              </div>
+              ${!isCount ? `<span class="text-sm text-gray-500">${option.type}</span>` : ''}
+            </div>
+            
+            ${!isCount ? `
+              <div class="grid grid-cols-3 gap-4 mb-2 text-sm">
+                <div><span class="text-gray-600">Min:</span> <span class="font-mono">${option.stats.min}</span></div>
+                <div><span class="text-gray-600">Max:</span> <span class="font-mono">${option.stats.max}</span></div>
+                <div><span class="text-gray-600">Avg:</span> <span class="font-mono">${option.stats.avg ? option.stats.avg.toFixed(2) : 'N/A'}</span></div>
+              </div>
+              <div class="text-xs text-gray-600 mb-2">
+                <span class="font-medium">Samples:</span> ${JSON.stringify(option.stats.sample_values)}
+              </div>
+            ` : `
+              <div class="text-sm text-gray-600 mb-2">
+                Total records: ${option.stats.total_records}
+              </div>
+            `}
+            
+            ${option.reason ? `
+              <div class="bg-blue-50 rounded p-2 text-sm text-blue-800 mt-2">
+                💡 ${option.reason}
+              </div>
+            ` : ''}
+          </div>
+        `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function selectField(fieldName, index) {
+            // Deselect all
+            document.querySelectorAll('.option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select this one
+            document.querySelectorAll('.option-card')[index].classList.add('selected');
+            document.querySelectorAll('input[name="billable-field"]')[index].checked = true;
+
+            // Save to config
+            wizardConfig.billable_field = fieldName;
+
+            // Enable next button
+            document.getElementById('step-1-next').disabled = false;
+        }
+
+        // Step 2: Unit Conversion
+        async function loadStep2() {
+            document.getElementById('selected-field-name').textContent = wizardConfig.billable_field;
+
+            // Skip if count-based
+            if (wizardConfig.billable_field === '__record_count__') {
+                wizardConfig.unit_conversion = { multiplier: 1.0, from_unit: 'records', to_unit: 'records' };
+                nextStep(2);
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/wizard/step/unit-conversion', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'unit_conversion',
+                        analysis_results: analysisResults,
+                        wizard_config: wizardConfig
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                if (!result.data) {
+                    // Skip this step
+                    wizardConfig.unit_conversion = { multiplier: 1.0, from_unit: 'units', to_unit: 'units' };
+                    nextStep(2);
+                    return;
+                }
+
+                renderUnitOptions(result.data);
+            } catch (error) {
+                alert('Error loading unit options: ' + error.message);
+            }
+        }
+
+        function renderUnitOptions(data) {
+            const container = document.getElementById('unit-options-container');
+            let html = '';
+
+            data.conversions.forEach((conv, index) => {
+                const suggestedBadge = conv.is_suggested ?
+                    '<span class="ai-badge bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full ml-2">✨ Suggested</span>' : '';
+
+                html += `
+          <div class="option-card border-2 border-gray-200 rounded-lg p-4" onclick="selectUnit(${index})">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center flex-1">
+                <input type="radio" name="unit-conversion" class="mr-3">
+                <div class="flex items-center gap-4 flex-1">
+                  <div class="text-center">
+                    <div class="text-xs text-gray-500">From</div>
+                    <div class="font-semibold">${conv.from_unit}</div>
+                  </div>
+                  <div class="text-2xl text-gray-400">→</div>
+                  <div class="text-center">
+                    <div class="text-xs text-gray-500">To</div>
+                    <div class="font-semibold">${conv.to_unit}</div>
+                  </div>
+                  <div class="text-center ml-4">
+                    <div class="text-xs text-gray-500">Multiplier</div>
+                    <div class="font-mono text-sm">${conv.multiplier !== null ? conv.multiplier : 'custom'}</div>
+                  </div>
+                </div>
+                ${suggestedBadge}
+              </div>
+            </div>
+            ${conv.reason ? `
+              <div class="bg-blue-50 rounded p-2 text-sm text-blue-800 mt-3">
+                💡 ${conv.reason}
+              </div>
+            ` : ''}
+            ${conv.from_unit === 'custom' ? `
+              <div class="mt-3">
+                <input type="number" step="0.0001" placeholder="Enter multiplier" 
+                  class="custom-multiplier border-2 border-gray-300 rounded p-2 w-full" 
+                  onchange="updateCustomMultiplier(this.value)">
+              </div>
+            ` : ''}
+          </div>
+        `;
+            });
+
+            container.innerHTML = html;
+
+            // Store conversions for later
+            container.dataset.conversions = JSON.stringify(data.conversions);
+        }
+
+        function selectUnit(index) {
+            const container = document.getElementById('unit-options-container');
+            const conversions = JSON.parse(container.dataset.conversions);
+
+            // Deselect all
+            document.querySelectorAll('#unit-options-container .option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select this one
+            document.querySelectorAll('#unit-options-container .option-card')[index].classList.add('selected');
+            document.querySelectorAll('input[name="unit-conversion"]')[index].checked = true;
+
+            // Save to config
+            wizardConfig.unit_conversion = conversions[index];
+
+            // Enable next button
+            document.getElementById('step-2-next').disabled = false;
+        }
+
+        function updateCustomMultiplier(value) {
+            if (wizardConfig.unit_conversion && wizardConfig.unit_conversion.from_unit === 'custom') {
+                wizardConfig.unit_conversion.multiplier = parseFloat(value);
+            }
+        }
+
+        // Step 3: Aggregation Method
+        async function loadStep3() {
+            try {
+                const response = await fetch('/api/wizard/step/aggregation-method', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'aggregation_method',
+                        analysis_results: analysisResults,
+                        wizard_config: wizardConfig
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                renderAggregationOptions(result.data);
+            } catch (error) {
+                alert('Error loading aggregation options: ' + error.message);
+            }
+        }
+
+        function renderAggregationOptions(data) {
+            const container = document.getElementById('aggregation-options-container');
+            let html = '';
+
+            data.options.forEach((option, index) => {
+                const suggestedBadge = option.is_suggested ?
+                    '<span class="ai-badge bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full ml-2">✨ Recommended</span>' : '';
+
+                html += `
+          <div class="option-card border-2 border-gray-200 rounded-lg p-4" onclick="selectAggregation('${option.method}', ${index})">
+            <div class="flex items-start">
+              <input type="radio" name="aggregation" value="${option.method}" class="mr-3 mt-1">
+              <div class="flex-1">
+                <div class="flex items-center mb-2">
+                  <h4 class="font-semibold text-lg">${option.label}</h4>
+                  ${suggestedBadge}
+                </div>
+                <p class="text-sm text-gray-600 mb-2">${option.description}</p>
+                <div class="bg-gray-100 rounded p-2 text-xs font-mono">${option.example}</div>
+                ${option.reason ? `
+                  <div class="text-xs text-blue-600 mt-2">💡 ${option.reason}</div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function selectAggregation(method, index) {
+            // Deselect all
+            document.querySelectorAll('#aggregation-options-container .option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select this one
+            document.querySelectorAll('#aggregation-options-container .option-card')[index].classList.add('selected');
+            document.querySelectorAll('input[name="aggregation"]')[index].checked = true;
+
+            // Save to config
+            wizardConfig.aggregation_method = method;
+
+            // Enable next button
+            document.getElementById('step-3-next').disabled = false;
+        }
+
+        // Step 4: Billing Policy
+        async function loadStep4() {
+            try {
+                const response = await fetch('/api/wizard/step/billing-policy', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'billing_policy'
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                renderPolicyOptions(result.data);
+            } catch (error) {
+                alert('Error loading policy options: ' + error.message);
+            }
+        }
+
+        function renderPolicyOptions(data) {
+            const container = document.getElementById('policy-options-container');
+            let html = '';
+
+            data.options.forEach((option, index) => {
+                html += `
+          <div class="option-card border-2 border-gray-200 rounded-lg p-6" onclick="selectPolicy('${option.policy}', ${index})">
+            <div class="flex items-center mb-3">
+              <input type="radio" name="billing-policy" value="${option.policy}" class="mr-3">
+              <span class="text-3xl mr-2">${option.icon}</span>
+              <h4 class="font-semibold text-lg">${option.label}</h4>
+            </div>
+            <p class="text-sm text-gray-600 mb-2">${option.description}</p>
+            <div class="bg-gray-100 rounded p-2 text-xs">${option.example}</div>
+          </div>
+        `;
+            });
+
+            container.innerHTML = html;
+
+            // Store options
+            container.dataset.options = JSON.stringify(data.options);
+        }
+
+        function selectPolicy(policy, index) {
+            const container = document.getElementById('policy-options-container');
+            const options = JSON.parse(container.dataset.options);
+            const selectedOption = options[index];
+
+            // Deselect all
+            document.querySelectorAll('#policy-options-container .option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select this one
+            document.querySelectorAll('#policy-options-container .option-card')[index].classList.add('selected');
+            document.querySelectorAll('input[name="billing-policy"]')[index].checked = true;
+
+            // Save to config
+            wizardConfig.billing_policy = policy;
+
+            // Show configuration form
+            showPolicyConfig(selectedOption);
+
+            // Enable next button
+            document.getElementById('step-4-next').disabled = false;
+        }
+
+        function showPolicyConfig(option) {
+            const container = document.getElementById('policy-config-container');
+            container.classList.remove('hidden');
+
+            let html = '<h4 class="font-semibold mb-3">Configure Pricing</h4>';
+
+            if (option.policy === 'usage_based' || option.policy === 'per_record') {
+                html += `
+          <div class="mb-3">
+            <label class="block text-sm font-medium mb-1">Rate per unit</label>
+            <div class="flex items-center">
+              <span class="mr-2">$</span>
+              <input type="number" step="0.01" min="0" placeholder="0.10" 
+                class="border-2 border-gray-300 rounded p-2 flex-1" 
+                id="rate-per-unit" onchange="updateRate(this.value)">
+            </div>
+          </div>
+        `;
+            } else if (option.policy === 'flat_rate') {
+                html += `
+          <div class="mb-3">
+            <label class="block text-sm font-medium mb-1">Fixed amount</label>
+            <div class="flex items-center">
+              <span class="mr-2">$</span>
+              <input type="number" step="0.01" min="0" placeholder="99.00" 
+                class="border-2 border-gray-300 rounded p-2 flex-1" 
+                id="fixed-amount" onchange="updateFixedAmount(this.value)">
+            </div>
+          </div>
+        `;
+            } else if (option.policy === 'tiered') {
+                html += `
+          <div id="tiers-container" class="space-y-2">
+            <div class="tier-row flex items-center gap-2">
+              <input type="number" placeholder="0" class="tier-from border-2 border-gray-300 rounded p-2 w-20">
+              <span>-</span>
+              <input type="number" placeholder="1000" class="tier-to border-2 border-gray-300 rounded p-2 w-20">
+              <span>units @</span>
+              <span>$</span>
+              <input type="number" step="0.01" placeholder="1.00" class="tier-rate border-2 border-gray-300 rounded p-2 w-24">
+              <span>/unit</span>
+            </div>
+          </div>
+          <button onclick="addTier()" class="text-blue-600 text-sm mt-2">+ Add Another Tier</button>
+        `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function updateRate(value) {
+            wizardConfig.rate_per_unit = parseFloat(value);
+        }
+
+        function updateFixedAmount(value) {
+            wizardConfig.fixed_amount = parseFloat(value);
+        }
+
+        function addTier() {
+            const container = document.getElementById('tiers-container');
+            const newTier = document.createElement('div');
+            newTier.className = 'tier-row flex items-center gap-2';
+            newTier.innerHTML = `
+        <input type="number" placeholder="1001" class="tier-from border-2 border-gray-300 rounded p-2 w-20">
+        <span>-</span>
+        <input type="number" placeholder="5000" class="tier-to border-2 border-gray-300 rounded p-2 w-20">
+        <span>units @</span>
+        <span>$</span>
+        <input type="number" step="0.01" placeholder="0.80" class="tier-rate border-2 border-gray-300 rounded p-2 w-24">
+        <span>/unit</span>
+        <button onclick="this.parentElement.remove()" class="text-red-600 text-sm">✕</button>
+      `;
+            container.appendChild(newTier);
+        }
+
+        // Step 5: Additional Charges
+        async function loadStep5() {
+            try {
+                const response = await fetch('/api/wizard/step/additional-charges', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'additional_charges'
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                renderChargesOptions(result.data);
+            } catch (error) {
+                alert('Error loading charges options: ' + error.message);
+            }
+        }
+
+        function renderChargesOptions(data) {
+            const container = document.getElementById('charges-options-container');
+            let html = '';
+
+            data.options.forEach(option => {
+                if (option.charge_type === 'discount') {
+                    html += `
+            <div class="border-2 border-gray-200 rounded-lg p-4">
+              <label class="flex items-center mb-2">
+                <input type="checkbox" class="mr-2" id="enable-discount" onchange="toggleCharge('discount', this.checked)">
+                <span class="font-semibold">${option.label}</span>
+              </label>
+              <p class="text-sm text-gray-600 mb-2">${option.description}</p>
+              <div id="discount-config" class="hidden">
+                <select class="border-2 border-gray-300 rounded p-2 w-full mb-2" id="discount-type">
+                  <option value="fixed_amount">Fixed Amount</option>
+                  <option value="percentage">Percentage</option>
+                </select>
+                <input type="number" step="0.01" placeholder="0" class="border-2 border-gray-300 rounded p-2 w-full" id="discount-value">
+              </div>
+            </div>
+          `;
+                } else if (option.charge_type === 'tax') {
+                    html += `
+            <div class="border-2 border-gray-200 rounded-lg p-4">
+              <label class="flex items-center mb-2">
+                <input type="checkbox" class="mr-2" id="enable-tax" onchange="toggleCharge('tax', this.checked)">
+                <span class="font-semibold">${option.label}</span>
+              </label>
+              <p class="text-sm text-gray-600 mb-2">${option.description}</p>
+              <div id="tax-config" class="hidden">
+                <input type="number" step="0.01" placeholder="18" class="border-2 border-gray-300 rounded p-2 w-full mb-2" id="tax-rate">
+                <label class="flex items-center">
+                  <input type="checkbox" class="mr-2" id="tax-split">
+                  <span class="text-sm">Split into CGST + SGST</span>
+                </label>
+              </div>
+            </div>
+          `;
+                } else {
+                    html += `
+            <div class="border-2 border-gray-200 rounded-lg p-4">
+              <label class="flex items-center mb-2">
+                <input type="checkbox" class="mr-2" id="enable-${option.charge_type}" onchange="toggleCharge('${option.charge_type}', this.checked)">
+                <span class="font-semibold">${option.label}</span>
+              </label>
+              <p class="text-sm text-gray-600 mb-2">${option.description}</p>
+              <div id="${option.charge_type}-config" class="hidden">
+                <input type="number" step="0.01" placeholder="0" class="border-2 border-gray-300 rounded p-2 w-full" id="${option.charge_type}-value">
+              </div>
+            </div>
+          `;
+                }
+            });
+
+            container.innerHTML = html;
+        }
+
+        function toggleCharge(type, enabled) {
+            const configDiv = document.getElementById(`${type}-config`);
+            if (enabled) {
+                configDiv.classList.remove('hidden');
+            } else {
+                configDiv.classList.add('hidden');
+            }
+        }
+
+        // Step 6: Date Filtering
+        async function loadStep6() {
+            try {
+                const response = await fetch('/api/wizard/step/date-filtering', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'date_filtering',
+                        analysis_results: analysisResults
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to load options');
+
+                renderDateOptions(result.data);
+            } catch (error) {
+                alert('Error loading date options: ' + error.message);
+            }
+        }
+
+        function renderDateOptions(data) {
+            const container = document.getElementById('date-options-container');
+
+            if (!data.options || data.options.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No date fields found in your data</p>';
+                document.getElementById('step-6-next').disabled = false;
+                return;
+            }
+
+            let html = '';
+
+            data.options.forEach((option, index) => {
+                const suggestedBadge = option.is_suggested ?
+                    '<span class="ai-badge bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full ml-2">✨ Suggested</span>' : '';
+
+                html += `
+          <div class="option-card border-2 border-gray-200 rounded-lg p-4" onclick="selectDateField('${option.field_name}', ${index})">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center">
+                <input type="radio" name="date-field" value="${option.field_name}" class="mr-3">
+                <div>
+                  <h4 class="font-semibold">${option.field_name}</h4>
+                  <p class="text-sm text-gray-600">Format: ${option.format}</p>
+                  <p class="text-xs text-gray-500 mt-1">Sample: ${option.sample_value}</p>
+                </div>
+              </div>
+              ${suggestedBadge}
+            </div>
+          </div>
+        `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function selectDateField(fieldName, index) {
+            // Deselect all
+            document.querySelectorAll('#date-options-container .option-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Select this one
+            document.querySelectorAll('#date-options-container .option-card')[index].classList.add('selected');
+            document.querySelectorAll('input[name="date-field"]')[index].checked = true;
+
+            // Save to config
+            wizardConfig.date_field = fieldName;
+
+            // Enable next button
+            document.getElementById('step-6-next').disabled = false;
+        }
+
+        // Step 7: Preview
+        async function loadStep7() {
+            // Collect all additional charges
+            collectAdditionalCharges();
+
+            // Get billing period
+            wizardConfig.billing_period = document.getElementById('billing-period').value;
+
+            try {
+                const response = await fetch('/api/wizard/step/preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'preview',
+                        analysis_results: analysisResults,
+                        wizard_config: wizardConfig,
+                        sample_data: sampleData
+                    })
+                });
+
+                const result = await response.json();
+                if (!result.success) throw new Error('Failed to generate preview');
+
+                renderPreview(result.data);
+            } catch (error) {
+                alert('Error generating preview: ' + error.message);
+            }
+        }
+
+        function collectAdditionalCharges() {
+            // Maintenance fee
+            if (document.getElementById('enable-maintenance_fee')?.checked) {
+                wizardConfig.maintenance_fee = parseFloat(document.getElementById('maintenance_fee-value').value) || 0;
+            }
+
+            // Discount
+            if (document.getElementById('enable-discount')?.checked) {
+                wizardConfig.discount = {
+                    type: document.getElementById('discount-type').value,
+                    value: parseFloat(document.getElementById('discount-value').value) || 0
+                };
+            }
+
+            // Credit
+            if (document.getElementById('enable-credit')?.checked) {
+                wizardConfig.credit = parseFloat(document.getElementById('credit-value').value) || 0;
+            }
+
+            // Minimum charge
+            if (document.getElementById('enable-minimum_charge')?.checked) {
+                wizardConfig.minimum_charge = parseFloat(document.getElementById('minimum_charge-value').value) || 0;
+            }
+
+            // Tax
+            if (document.getElementById('enable-tax')?.checked) {
+                wizardConfig.tax = {
+                    rate: parseFloat(document.getElementById('tax-rate').value) || 0,
+                    split: document.getElementById('tax-split')?.checked || false
+                };
+            }
+        }
+
+        function renderPreview(data) {
+            // Configuration Summary
+            const summaryContainer = document.getElementById('config-summary');
+            let summaryHtml = `
+        <div class="mb-2"><span class="font-semibold">Billable Field:</span> ${wizardConfig.billable_field}</div>
+        <div class="mb-2"><span class="font-semibold">Unit Conversion:</span> ${wizardConfig.unit_conversion.from_unit} → ${wizardConfig.unit_conversion.to_unit} (× ${wizardConfig.unit_conversion.multiplier})</div>
+        <div class="mb-2"><span class="font-semibold">Aggregation:</span> ${wizardConfig.aggregation_method}</div>
+        <div class="mb-2"><span class="font-semibold">Billing Policy:</span> ${wizardConfig.billing_policy}</div>
+        <div class="mb-2"><span class="font-semibold">Rate:</span> ${wizardConfig.rate_per_unit || wizardConfig.fixed_amount || 0}</div>
+      `;
+
+            if (wizardConfig.maintenance_fee) {
+                summaryHtml += `<div class="mb-2"><span class="font-semibold">Maintenance:</span> ${wizardConfig.maintenance_fee}</div>`;
+            }
+
+            if (wizardConfig.tax) {
+                summaryHtml += `<div class="mb-2"><span class="font-semibold">Tax:</span> ${wizardConfig.tax.rate}%${wizardConfig.tax.split ? ' (Split)' : ''}</div>`;
+            }
+
+            if (wizardConfig.date_field) {
+                summaryHtml += `<div class="mb-2"><span class="font-semibold">Date Field:</span> ${wizardConfig.date_field}</div>`;
+            }
+
+            summaryContainer.innerHTML = summaryHtml;
+
+            // Calculation Preview
+            const calcContainer = document.getElementById('calculation-preview');
+            const breakdown = data.breakdown;
+
+            let calcHtml = '';
+            data.calculation_steps.forEach(step => {
+                calcHtml += `<div class="text-gray-700">• ${step}</div>`;
+            });
+
+            calcHtml += `
+        <div class="border-t border-gray-300 mt-3 pt-3">
+          <div class="flex justify-between mb-1">
+            <span>Usage Charge:</span>
+            <span class="font-mono">${breakdown.usage_charge.toFixed(2)}</span>
+          </div>
+      `;
+
+            if (breakdown.maintenance_fee) {
+                calcHtml += `
+          <div class="flex justify-between mb-1">
+            <span>Maintenance:</span>
+            <span class="font-mono">${breakdown.maintenance_fee.toFixed(2)}</span>
+          </div>
+        `;
+            }
+
+            if (breakdown.discount) {
+                calcHtml += `
+          <div class="flex justify-between mb-1 text-green-600">
+            <span>Discount:</span>
+            <span class="font-mono">-${breakdown.discount.toFixed(2)}</span>
+          </div>
+        `;
+            }
+
+            calcHtml += `
+          <div class="flex justify-between mb-1 font-semibold">
+            <span>Subtotal:</span>
+            <span class="font-mono">${breakdown.subtotal.toFixed(2)}</span>
+          </div>
+      `;
+
+            Object.entries(breakdown.tax_breakdown).forEach(([name, amount]) => {
+                calcHtml += `
+          <div class="flex justify-between mb-1">
+            <span>${name}:</span>
+            <span class="font-mono">${amount.toFixed(2)}</span>
+          </div>
+        `;
+            });
+
+            calcHtml += `
+          <div class="flex justify-between text-lg font-bold text-green-600 border-t-2 border-green-300 mt-2 pt-2">
+            <span>Grand Total:</span>
+            <span class="font-mono">${breakdown.grand_total.toFixed(2)}</span>
+          </div>
+        </div>
+      `;
+
+            calcContainer.innerHTML = calcHtml;
+        }
+
+        // Navigation Functions
+        function nextStep(current) {
+            // Update progress
+            updateProgress(current, 'completed');
+
+            // Hide current step
+            document.getElementById(`step-${current}`).classList.remove('active');
+
+            // Show next step
+            const next = current + 1;
+            document.getElementById(`step-${next}`).classList.add('active');
+
+            // Update progress
+            updateProgress(next, 'active');
+
+            // Load next step data
+            if (next === 2) loadStep2();
+            if (next === 3) loadStep3();
+            if (next === 4) loadStep4();
+            if (next === 5) loadStep5();
+            if (next === 6) loadStep6();
+            if (next === 7) loadStep7();
+
+            currentStep = next;
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function prevStep(current) {
+            // Hide current step
+            document.getElementById(`step-${current}`).classList.remove('active');
+
+            // Show previous step
+            const prev = current - 1;
+            document.getElementById(`step-${prev}`).classList.add('active');
+
+            // Update progress
+            updateProgress(current, 'inactive');
+            updateProgress(prev, 'active');
+
+            currentStep = prev;
+
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateProgress(step, status) {
+            const indicator = document.getElementById(`step-ind-${step}`);
+
+            if (status === 'active') {
+                indicator.classList.add('active');
+                indicator.classList.remove('completed');
+            } else if (status === 'completed') {
+                indicator.classList.add('completed');
+                indicator.classList.remove('active');
+            } else {
+                indicator.classList.remove('active', 'completed');
+            }
+        }
+
+        function editConfiguration() {
+            // Go back to step 1
+            document.getElementById('step-7').classList.remove('active');
+            document.getElementById('step-1').classList.add('active');
+            currentStep = 1;
+
+            // Reset progress
+            for (let i = 1; i <= 7; i++) {
+                updateProgress(i, i === 1 ? 'active' : 'inactive');
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function saveConfiguration() {
+            // Get onboarding data from sessionStorage
+            const onboardingData = sessionStorage.getItem('onboardingData');
+
+            if (!onboardingData) {
+                alert('⚠️ Onboarding data not found. Please start from /onboarding');
+                window.location.href = '/onboarding';
+                return;
+            }
+
+            const onboarding = JSON.parse(onboardingData);
+
+            // Merge wizard config with onboarding data
+            const fullConfig = {
+                ...wizardConfig,
+                business_name: onboarding.business_name,
+                company_info: onboarding.company_info,
+                client_info: onboarding.client_info
+            };
+
+            console.log('Saving configuration:', {
+                wizard_config: fullConfig,
+                analysis_results: analysisResults,
+                sample_data: sampleData
+            });
+
+            try {
+                const response = await fetch('/api/wizard/save-configuration', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        step: 'save',
+                        wizard_config: fullConfig,
+                        analysis_results: JSON.parse(sessionStorage.getItem('analysisResults')),
+                        sample_data: sampleData
+                    })
+                });
+
+                console.log('Response status:', response.status);
+
+                // Get response text first
+                const responseText = await response.text();
+                console.log('Response text:', responseText);
+
+                let result;
+                try {
+                    result = JSON.parse(responseText);
+                } catch (e) {
+                    console.error('Failed to parse response:', responseText);
+                    alert('❌ Server returned invalid JSON: ' + responseText.substring(0, 200));
+                    return;
+                }
+
+                if (result.success) {
+                    alert('✅ Configuration saved successfully! Profile ID: ' + result.profile_id);
+                    // Clear session data
+                    sessionStorage.removeItem('onboardingData');
+                    sessionStorage.removeItem('analysisResults');
+                    // Redirect to profiles page
+                    window.location.href = '/profiles';
+                } else {
+                    alert('❌ Error: ' + (result.detail || result.message || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Save error:', error);
+                alert('❌ Error saving configuration: ' + error.message);
+            }
+        }
+
+        // Initialize on page load
+        window.onload = function () {
+            loadAnalysisResults();
+        };
+    </script>
+</body>
+
+</html>

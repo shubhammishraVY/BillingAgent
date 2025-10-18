@@ -1,19 +1,25 @@
-# app/routers/billing.py
-from fastapi import APIRouter, Request, Form, Depends, HTTPException, Header, Query
+# app/api/billing.py
+from fastapi import APIRouter, Request, Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
-from typing import Optional
-import json
+from typing import Optional, Dict, Any
+from pydantic import BaseModel
+
 from app.db import SessionLocal
 from app.models.billing_model import BillingProfile
-from app.services.config_billing_service import ConfigBillingService
+from app.services.unified_billing_service import UnifiedBillingService
 
-router = APIRouter()
+router = APIRouter(tags=["billing"])
 templates = Jinja2Templates(directory="app/templates")
 
-# Dependency
+
+# ============================================================================
+# DEPENDENCIES
+# ============================================================================
+
 def get_db():
+    """Database session dependency"""
     db = SessionLocal()
     try:
         yield db
@@ -21,307 +27,387 @@ def get_db():
         db.close()
 
 
-@router.get("/billing-form", response_class=HTMLResponse)
-async def get_form(request: Request):
-    return templates.TemplateResponse("billing_form.html", {"request": request})
+def get_unified_service(db: Session = Depends(get_db)) -> UnifiedBillingService:
+    """Get unified billing service instance"""
+    return UnifiedBillingService(db)
 
 
-@router.post("/billing-form-enhanced", response_class=HTMLResponse)
-async def submit_enhanced_form(
-    request: Request,
-    business_name: str = Form(...),
-    data_source_url: str = Form(...),
+# ============================================================================
+# REQUEST MODELS
+# ============================================================================
 
-    # From (Your Company)
-    from_legal_name: str = Form(...),
-    from_billing_email: str = Form(...),
-    from_phone_number: str = Form(None),
-    from_gst_number: str = Form(None),
-    from_billing_address: str = Form(...),
-
-    # Client (To)
-    client_name: str = Form(...),
-    client_billing_email: str = Form(...),
-    client_phone_number: str = Form(None),
-    client_gst_number: str = Form(None),
-    client_billing_address: str = Form(...),
-
-    # Data Configuration
-    data_type: str = Form(...),
-    billable_field: str = Form(""),
-    aggregation_method: str = Form(...),
-    multiplier: float = Form(1.0),
-
-    # Billing Policy
-    billing_policy: str = Form(...),
-    rate_per_unit: float = Form(...),
-    maintenance_charges: float = Form(0.0),
-    pricing_tiers: str = Form(None),
-
-    db: Session = Depends(get_db),
-):
-    """Create a billing profile with configuration"""
-    
-    # Parse pricing tiers if provided
-    tiers_json = None
-    if pricing_tiers and pricing_tiers.strip():
-        try:
-            tiers_json = json.loads(pricing_tiers)
-        except json.JSONDecodeError:
-            return templates.TemplateResponse(
-                "billing_form.html",
-                {
-                    "request": request,
-                    "error": "Invalid pricing tiers JSON format"
-                }
-            )
-    
-    # Build field mapping
-    field_mapping = {
-        "billable_field": billable_field,
-        "multiplier": multiplier
-    }
-    
-    # Build aggregation config
-    aggregation_config = {
-        "method": aggregation_method
-    }
-    
-    # Create billing profile
-    billing_profile = BillingProfile(
-        business_name=business_name,
-        data_source_url=data_source_url,
-
-        from_legal_name=from_legal_name,
-        from_billing_email=from_billing_email,
-        from_phone_number=from_phone_number,
-        from_gst_number=from_gst_number,
-        from_billing_address=from_billing_address,
-
-        client_name=client_name,
-        client_billing_email=client_billing_email,
-        client_phone_number=client_phone_number,
-        client_gst_number=client_gst_number,
-        client_billing_address=client_billing_address,
-
-        billing_policy=billing_policy,
-        rate_per_unit=rate_per_unit,
-        maintenance_charges=maintenance_charges,
-        
-        # New configuration fields
-        data_type=data_type,
-        field_mapping=field_mapping,
-        aggregation_config=aggregation_config,
-        pricing_tiers=tiers_json,
-    )
-
-    db.add(billing_profile)
-    db.commit()
-    db.refresh(billing_profile)
-
-    return templates.TemplateResponse(
-        "billing_form.html",
-        {
-            "request": request,
-            "success": True,
-            "billing": billing_profile,
-        },
-    )
+class CreateProfileRequest(BaseModel):
+    """Request model for creating a billing profile from wizard"""
+    wizard_config: Dict[str, Any]
+    analysis_results: Dict[str, Any]
+    company_info: Dict[str, str]
+    client_info: Dict[str, str]
+    business_name: str
 
 
-# ======== BILL GENERATION ENDPOINTS ========
+class GenerateBillRequest(BaseModel):
+    """Request model for generating a bill"""
+    profile_id: int
+    start_date: Optional[str] = None
+    end_date: Optional[str] = None
+    api_headers: Optional[Dict[str, str]] = None
 
-@router.get("/billing-profiles", response_class=JSONResponse)
-async def list_billing_profiles(db: Session = Depends(get_db)):
+
+# ============================================================================
+# UI ROUTES (Serve HTML Pages)
+# ============================================================================
+
+@router.get("/onboarding", response_class=HTMLResponse)
+async def show_onboarding(request: Request):
+    """Display the onboarding form (collects company & client info)"""
+    return templates.TemplateResponse("onboarding.html", {"request": request})
+
+@router.get("/data-discovery", response_class=HTMLResponse)
+async def show_data_discovery(request: Request):
+    """Display the data discovery page (Phase 1)"""
+    return templates.TemplateResponse("data_discovery.html", {"request": request})
+
+
+@router.get("/wizard", response_class=HTMLResponse)
+async def show_wizard(request: Request):
+    """Display the billing configuration wizard (Phase 2)"""
+    return templates.TemplateResponse("wizard.html", {"request": request})
+
+
+@router.get("/profiles", response_class=HTMLResponse)
+async def show_profiles_page(request: Request):
+    """Display the billing profiles management page"""
+    return templates.TemplateResponse("profiles.html", {"request": request})
+
+
+# ============================================================================
+# BILLING PROFILE MANAGEMENT API
+# ============================================================================
+
+@router.get("/api/profiles", response_class=JSONResponse)
+async def list_profiles(db: Session = Depends(get_db)):
     """List all billing profiles"""
-    service = ConfigBillingService(db)
-    profiles = service.list_billing_profiles()
-    
-    return [
-        {
-            "id": p.id,
-            "business_name": p.business_name,
-            "client_name": p.client_name,
-            "data_type": p.data_type,
-            "billing_policy": p.billing_policy,
-            "rate_per_unit": p.rate_per_unit,
+    try:
+        profiles = db.query(BillingProfile).all()
+        
+        profile_list = []
+        for p in profiles:
+            try:
+                profile_data = {
+                    "id": p.id,
+                    "business_name": p.business_name,
+                    "client_name": p.client_name,
+                    "data_source_type": p.data_source_type,
+                    "billing_policy": p.billing_policy,
+                    "rate_per_unit": float(p.rate_per_unit) if p.rate_per_unit else 0.0,
+                    "selected_field": p.billable_field,  # Your model uses billable_field
+                    "billable_field": p.billable_field,
+                    "config_source": p.config_source if p.config_source else 'wizard',
+                    "created_at": p.created_at.isoformat() if p.created_at else None
+                }
+                profile_list.append(profile_data)
+            except Exception as e:
+                print(f"Error processing profile {p.id}: {str(e)}")
+                import traceback
+                traceback.print_exc()
+                continue
+        
+        return {
+            "success": True,
+            "profiles": profile_list
         }
-        for p in profiles
-    ]
+        
+    except Exception as e:
+        import traceback
+        print("=" * 50)
+        print("ERROR IN /api/profiles:")
+        traceback.print_exc()
+        print("=" * 50)
+        raise HTTPException(status_code=500, detail=f"Error listing profiles: {str(e)}")
 
 
-@router.get("/billing-profiles/{profile_id}", response_class=JSONResponse)
-async def get_billing_profile(profile_id: int, db: Session = Depends(get_db)):
-    """Get a specific billing profile with full configuration"""
-    service = ConfigBillingService(db)
-    profile = service.get_billing_profile(profile_id)
-    
-    if not profile:
-        raise HTTPException(status_code=404, detail="Billing profile not found")
-    
-    return {
-        "id": profile.id,
-        "business_name": profile.business_name,
-        "data_source_url": profile.data_source_url,
-        "data_type": profile.data_type,
+@router.get("/api/profiles/{profile_id}", response_class=JSONResponse)
+async def get_profile(profile_id: int, db: Session = Depends(get_db)):
+    """Get a specific billing profile with full details"""
+    try:
+        profile = db.query(BillingProfile).filter(BillingProfile.id == profile_id).first()
         
-        "from_company": {
-            "legal_name": profile.from_legal_name,
-            "email": profile.from_billing_email,
-            "phone": profile.from_phone_number,
-            "gst_number": profile.from_gst_number,
-            "address": profile.from_billing_address,
-        },
+        if not profile:
+            raise HTTPException(status_code=404, detail="Billing profile not found")
         
-        "to_client": {
-            "name": profile.client_name,
-            "email": profile.client_billing_email,
-            "phone": profile.client_phone_number,
-            "gst_number": profile.client_gst_number,
-            "address": profile.client_billing_address,
-        },
+        return {
+            "success": True,
+            "profile": {
+                "id": profile.id,
+                "business_name": profile.business_name,
+                
+                # Data source info
+                "data_source": {
+                    "type": profile.data_source_type,
+                    "url": profile.data_source_url,
+                    "config": profile.data_source_config
+                },
+                
+                # Company info (From) - FIXED to match your model
+                "company": {
+                    "name": profile.from_company_name,
+                    "email": profile.from_email,
+                    "phone": profile.from_phone,
+                    "gst": profile.from_gst_number,
+                    "address": profile.from_address,
+                },
+                
+                # Client info (To) - FIXED to match your model
+                "client": {
+                    "name": profile.client_name,
+                    "email": profile.client_email,
+                    "phone": profile.client_phone,
+                    "gst": profile.client_gst_number,
+                    "address": profile.client_address,
+                },
+                
+                # Field configuration - FIXED to match your model
+                "configuration": {
+                    "billable_field": profile.billable_field,
+                    "field_type": profile.field_type,
+                    "unit_conversion": {
+                        "from": profile.unit_from,
+                        "to": profile.unit_to,
+                        "multiplier": profile.unit_multiplier
+                    },
+                    "aggregation_method": profile.aggregation_method,
+                    "discovered_fields": profile.discovered_fields,
+                },
+                
+                # Billing details - FIXED to match your model
+                "billing": {
+                    "policy": profile.billing_policy,
+                    "rate_per_unit": float(profile.rate_per_unit),
+                    "maintenance_fee": float(profile.maintenance_fee) if profile.maintenance_fee else 0.0,
+                    "pricing_tiers": profile.pricing_tiers,
+                },
+                
+                # Metadata
+                "metadata": {
+                    "config_source": profile.config_source,
+                    "ai_confidence": profile.ai_confidence,
+                },
+                
+                "created_at": profile.created_at.isoformat() if profile.created_at else None,
+            }
+        }
         
-        "configuration": {
-            "field_mapping": profile.field_mapping,
-            "aggregation_config": profile.aggregation_config,
-            "pricing_tiers": profile.pricing_tiers,
-        },
-        
-        "billing_policy": profile.billing_policy,
-        "rate_per_unit": profile.rate_per_unit,
-        "maintenance_charges": profile.maintenance_charges,
-    }
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error fetching profile: {str(e)}")
 
 
-@router.get("/generate-bill/{profile_id}", response_class=JSONResponse)
+@router.delete("/api/profiles/{profile_id}", response_class=JSONResponse)
+async def delete_profile(profile_id: int, db: Session = Depends(get_db)):
+    """Delete a billing profile"""
+    try:
+        profile = db.query(BillingProfile).filter(BillingProfile.id == profile_id).first()
+        
+        if not profile:
+            raise HTTPException(status_code=404, detail="Billing profile not found")
+        
+        db.delete(profile)
+        db.commit()
+        
+        return {
+            "success": True,
+            "message": f"Profile {profile_id} deleted successfully"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error deleting profile: {str(e)}")
+
+
+# ============================================================================
+# BILL GENERATION API
+# ============================================================================
+
+@router.post("/api/generate-bill", response_class=JSONResponse)
+async def generate_bill(
+    request: GenerateBillRequest,
+    service: UnifiedBillingService = Depends(get_unified_service)
+):
+    """
+    Generate a bill for a billing profile
+    Uses the unified service with discovered field configuration
+    """
+    try:
+        bill = await service.generate_bill(
+            profile_id=request.profile_id,
+            start_date=request.start_date,
+            end_date=request.end_date
+        )
+        
+        return {
+            "success": True,
+            "bill": bill
+        }
+        
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error generating bill: {str(e)}")
+
+
+@router.get("/api/generate-bill/{profile_id}", response_class=JSONResponse)
 async def generate_bill_get(
     profile_id: int,
-    db: Session = Depends(get_db),
     start_date: Optional[str] = Query(None, description="Start date (YYYY-MM-DD)"),
     end_date: Optional[str] = Query(None, description="End date (YYYY-MM-DD)"),
-    authorization: Optional[str] = Header(None)
+    service: UnifiedBillingService = Depends(get_unified_service)
 ):
     """
-    Generate a bill (GET method)
-    
-    If dates not provided, automatically uses previous month.
+    Generate a bill using GET request (for simple testing)
     """
     try:
-        service = ConfigBillingService(db)
-        
-        # Prepare headers
-        api_headers = {}
-        if authorization:
-            api_headers["Authorization"] = authorization
-        
-        # Generate bill
         bill = await service.generate_bill(
-            profile_id,
+            profile_id=profile_id,
             start_date=start_date,
-            end_date=end_date,
-            api_headers=api_headers
+            end_date=end_date
         )
         
-        return bill
+        return {
+            "success": True,
+            "bill": bill
+        }
         
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=f"Error generating bill: {str(e)}")
 
 
-@router.post("/generate-bill/{profile_id}", response_class=JSONResponse)
-async def generate_bill_post(
-    profile_id: int,
-    request: Request,
-    db: Session = Depends(get_db),
-    authorization: Optional[str] = Header(None)
-):
-    """
-    Generate a bill (POST method)
-    
-    Request body (optional):
-    {
-        "start_date": "2025-09-01",
-        "end_date": "2025-09-30"
-    }
-    """
-    try:
-        service = ConfigBillingService(db)
-        
-        # Parse request body if present
-        body = {}
-        try:
-            body = await request.json()
-        except:
-            pass
-        
-        start_date = body.get("start_date")
-        end_date = body.get("end_date")
-        
-        # Prepare headers
-        api_headers = {}
-        if authorization:
-            api_headers["Authorization"] = authorization
-        
-        # Generate bill
-        bill = await service.generate_bill(
-            profile_id,
-            start_date=start_date,
-            end_date=end_date,
-            api_headers=api_headers
-        )
-        
-        return bill
-        
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error generating bill: {str(e)}")
+# ============================================================================
+# TESTING & DEBUG API
+# ============================================================================
 
-
-@router.get("/test-data-fetch/{profile_id}", response_class=JSONResponse)
+@router.get("/api/test-data-fetch/{profile_id}", response_class=JSONResponse)
 async def test_data_fetch(
     profile_id: int,
-    db: Session = Depends(get_db),
-    start_date: Optional[str] = Query(None),
-    end_date: Optional[str] = Query(None)
+    service: UnifiedBillingService = Depends(get_unified_service),
+    db: Session = Depends(get_db)
 ):
     """
-    Test endpoint to see what data is being fetched from the API
-    Useful for debugging configuration
+    Test endpoint to see what data is being fetched for a profile
+    Useful for debugging data source issues
     """
     try:
-        service = ConfigBillingService(db)
-        profile = service.get_billing_profile(profile_id)
+        profile = db.query(BillingProfile).filter(BillingProfile.id == profile_id).first()
         
         if not profile:
             raise HTTPException(status_code=404, detail="Profile not found")
         
-        # Fetch data
-        query_params = {}
-        if start_date:
-            query_params["start_date"] = start_date
-        if end_date:
-            query_params["end_date"] = end_date
+        # Fetch sample data
+        source_config = profile.data_source_config or {}
         
-        data = await service.fetch_data_from_source(
-            profile.data_source_url,
-            query_params=query_params
+        records, metadata = await service.data_source_service.fetch_sample_data(
+            source_type=profile.data_source_type,
+            source_config=source_config,
+            sample_size=10
         )
         
         return {
+            "success": True,
             "profile_id": profile_id,
-            "data_source_url": profile.data_source_url,
-            "query_params": query_params,
-            "total_records": len(data),
-            "sample_records": data[:5],
+            "data_source": {
+                "type": profile.data_source_type,
+                "url": profile.data_source_url,
+            },
+            "metadata": metadata,
+            "sample_records": records[:5],
+            "total_records_fetched": len(records),
             "configuration": {
-                "data_type": profile.data_type,
-                "field_mapping": profile.field_mapping,
-                "aggregation_config": profile.aggregation_config
+                "billable_field": profile.billable_field,
+                "unit_conversion": {
+                    "from": profile.unit_from,
+                    "to": profile.unit_to,
+                    "multiplier": profile.unit_multiplier
+                },
+                "aggregation_method": profile.aggregation_method,
             }
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error testing data fetch: {str(e)}")
+
+
+@router.get("/api/preview-calculation/{profile_id}", response_class=JSONResponse)
+async def preview_calculation(
+    profile_id: int,
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    service: UnifiedBillingService = Depends(get_unified_service)
+):
+    """
+    Preview bill calculation without generating the actual bill
+    Shows step-by-step breakdown for debugging
+    """
+    try:
+        bill = await service.generate_bill(
+            profile_id=profile_id,
+            start_date=start_date,
+            end_date=end_date
+        )
+        
+        # Add extra debugging info
+        calculation = bill.get('calculation', {})
+        
+        return {
+            "success": True,
+            "profile_id": profile_id,
+            "billing_period": bill.get('billing_period'),
+            "breakdown": {
+                "field_used": calculation.get('field_used'),
+                "total_records": calculation.get('total_records'),
+                "total_units": calculation.get('total_units'),
+                "aggregation_method": calculation.get('aggregation_method'),
+                "rate_per_unit": calculation.get('rate_per_unit'),
+                "subtotal": calculation.get('subtotal'),
+                "maintenance": calculation.get('maintenance'),
+                "total_before_tax": calculation.get('total_before_tax'),
+                "cgst": calculation.get('cgst'),
+                "sgst": calculation.get('sgst'),
+                "grand_total": calculation.get('grand_total'),
+            },
+            "configuration_used": bill.get('configuration_info')
+        }
+        
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Error previewing calculation: {str(e)}")
+
+
+# ============================================================================
+# HEALTH CHECK
+# ============================================================================
+
+@router.get("/api/health", response_class=JSONResponse)
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "service": "unified-billing-service",
+        "version": "2.0"
+    }

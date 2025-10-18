@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing Profiles - Billing Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
+  <style>
+    .profile-card { 
+      transition: all 0.3s ease; 
+      cursor: pointer;
+    }
+    .profile-card:hover { 
+      transform: translateY(-4px); 
+      box-shadow: 0 12px 24px rgba(0,0,0,0.15); 
+    }
+    .badge { 
+      display: inline-block; 
+      padding: 4px 12px; 
+      border-radius: 12px; 
+      font-size: 12px; 
+      font-weight: 600; 
+    }
+    .spinner { 
+      border: 3px solid #f3f3f3; 
+      border-top: 3px solid #3B82F6; 
+      border-radius: 50%; 
+      width: 40px; 
+      height: 40px; 
+      animation: spin 1s linear infinite; 
+    }
+    @keyframes spin { 
+      0% { transform: rotate(0deg); } 
+      100% { transform: rotate(360deg); } 
+    }
+    .empty-state { 
+      opacity: 0; 
+      animation: fadeIn 0.5s ease forwards; 
+    }
+    @keyframes fadeIn { 
+      to { opacity: 1; } 
+    }
+  </style>
+</head>
+<body class="bg-gray-50">
+  
+  <!-- Header -->
+  <div class="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
+    <div class="container mx-auto px-4 py-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-3xl font-bold text-gray-800">Billing Profiles</h1>
+          <p class="text-gray-600 text-sm mt-1">Manage your billing configurations</p>
+        </div>
+        <button 
+          onclick="createNewProfile()" 
+          class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium flex items-center gap-2"
+        >
+          <span class="text-xl">+</span> Create New Profile
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container mx-auto px-4 py-8 max-w-7xl">
+    
+    <!-- Loading State -->
+    <div id="loading" class="flex flex-col items-center justify-center py-20">
+      <div class="spinner mb-4"></div>
+      <p class="text-gray-600">Loading profiles...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div id="empty-state" class="hidden empty-state text-center py-20">
+      <div class="text-6xl mb-4">📋</div>
+      <h2 class="text-2xl font-semibold text-gray-800 mb-2">No Billing Profiles Yet</h2>
+      <p class="text-gray-600 mb-6">Get started by creating your first billing profile</p>
+      <button 
+        onclick="createNewProfile()" 
+        class="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition font-medium"
+      >
+        Create Your First Profile
+      </button>
+    </div>
+
+    <!-- Profiles Grid -->
+    <div id="profiles-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Profile cards will be inserted here -->
+    </div>
+
+    <!-- Profile Detail Modal -->
+    <div id="detail-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <h2 class="text-2xl font-bold text-gray-800">Profile Details</h2>
+          <button onclick="closeModal()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+        </div>
+        
+        <div id="modal-content" class="p-6">
+          <!-- Content loaded dynamically -->
+        </div>
+        
+        <div class="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex gap-3 justify-end">
+          <button onclick="closeModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition">
+            Close
+          </button>
+          <button onclick="generateBill()" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+            Generate Bill
+          </button>
+          <button onclick="editProfile()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+            Edit Profile
+          </button>
+          <button onclick="deleteProfile()" class="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let profiles = [];
+    let selectedProfileId = null;
+
+    // Load profiles on page load
+    window.onload = async function() {
+      await loadProfiles();
+    };
+
+    // Load all profiles
+    async function loadProfiles() {
+      try {
+        document.getElementById('loading').classList.remove('hidden');
+        document.getElementById('empty-state').classList.add('hidden');
+        document.getElementById('profiles-grid').classList.add('hidden');
+
+        const response = await fetch('/api/profiles');
+        const data = await response.json();
+
+        if (!data.success) {
+          throw new Error(data.message || 'Failed to load profiles');
+        }
+
+        profiles = data.profiles || [];
+
+        document.getElementById('loading').classList.add('hidden');
+
+        if (profiles.length === 0) {
+          document.getElementById('empty-state').classList.remove('hidden');
+        } else {
+          document.getElementById('profiles-grid').classList.remove('hidden');
+          renderProfiles();
+        }
+      } catch (error) {
+        console.error('Error loading profiles:', error);
+        document.getElementById('loading').classList.add('hidden');
+        alert('Error loading profiles: ' + error.message);
+      }
+    }
+
+    // Render profile cards
+    function renderProfiles() {
+      const grid = document.getElementById('profiles-grid');
+      grid.innerHTML = '';
+
+      profiles.forEach(profile => {
+        const card = createProfileCard(profile);
+        grid.appendChild(card);
+      });
+    }
+
+    // Create profile card
+    function createProfileCard(profile) {
+      const card = document.createElement('div');
+      card.className = 'profile-card bg-white rounded-xl shadow-md p-6 border-2 border-gray-200';
+      card.onclick = () => viewProfile(profile.id);
+
+      const policyColors = {
+        'usage_based': 'bg-blue-100 text-blue-800',
+        'per_record': 'bg-green-100 text-green-800',
+        'flat_rate': 'bg-purple-100 text-purple-800',
+        'tiered': 'bg-orange-100 text-orange-800'
+      };
+
+      const policyColor = policyColors[profile.billing_policy] || 'bg-gray-100 text-gray-800';
+
+      const sourceIcons = {
+        'csv': '📄',
+        'excel': '📊',
+        'json_api': '🔌',
+        'json_file': '📋'
+      };
+
+      const sourceIcon = sourceIcons[profile.data_source_type] || '📁';
+
+      card.innerHTML = `
+        <div class="flex items-start justify-between mb-4">
+          <div class="flex-1">
+            <h3 class="text-xl font-bold text-gray-800 mb-1">${profile.business_name}</h3>
+            <p class="text-sm text-gray-600">${profile.client_name}</p>
+          </div>
+          <span class="text-3xl">${sourceIcon}</span>
+        </div>
+
+        <div class="space-y-3 mb-4">
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-gray-600">Billing Policy:</span>
+            <span class="badge ${policyColor}">${formatPolicy(profile.billing_policy)}</span>
+          </div>
+          
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-gray-600">Rate:</span>
+            <span class="font-semibold text-gray-800">$${profile.rate_per_unit.toFixed(2)}</span>
+          </div>
+          
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-gray-600">Field:</span>
+            <span class="font-mono text-xs bg-gray-100 px-2 py-1 rounded">${profile.selected_field || profile.billable_field || 'N/A'}</span>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-gray-200 flex items-center justify-between">
+          <span class="text-xs text-gray-500">
+            ${profile.config_source === 'wizard' ? '🧙 Wizard' : '📝 Manual'}
+          </span>
+          <button 
+            onclick="event.stopPropagation(); quickGenerate(${profile.id})" 
+            class="text-sm bg-green-50 text-green-700 px-3 py-1 rounded hover:bg-green-100 transition"
+          >
+            Generate Bill →
+          </button>
+        </div>
+      `;
+
+      return card;
+    }
+
+    // Format policy name
+    function formatPolicy(policy) {
+      return policy.replace('_', ' ').split(' ').map(w => 
+        w.charAt(0).toUpperCase() + w.slice(1)
+      ).join(' ');
+    }
+
+    // View profile details
+    async function viewProfile(profileId) {
+      try {
+        selectedProfileId = profileId;
+        
+        const response = await fetch(`/api/profiles/${profileId}`);
+        const data = await response.json();
+
+        if (!data.success) {
+          throw new Error('Failed to load profile details');
+        }
+
+        displayProfileDetails(data.profile);
+        document.getElementById('detail-modal').classList.remove('hidden');
+      } catch (error) {
+        console.error('Error viewing profile:', error);
+        alert('Error loading profile details: ' + error.message);
+      }
+    }
+
+    // Display profile details in modal
+    function displayProfileDetails(profile) {
+      const content = document.getElementById('modal-content');
+      
+      content.innerHTML = `
+        <div class="space-y-6">
+          
+          <!-- Business Info -->
+          <div class="bg-gray-50 rounded-lg p-4">
+            <h3 class="font-semibold text-lg mb-3 flex items-center gap-2">
+              <span>📋</span> Business Information
+            </h3>
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <span class="text-gray-600">Business Name:</span>
+                <p class="font-semibold">${profile.business_name}</p>
+              </div>
+              <div>
+                <span class="text-gray-600">Client:</span>
+                <p class="font-semibold">${profile.client.name}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Data Source -->
+          <div class="bg-blue-50 rounded-lg p-4">
+            <h3 class="font-semibold text-lg mb-3 flex items-center gap-2">
+              <span>🔌</span> Data Source
+            </h3>
+            <div class="space-y-2 text-sm">
+              <div class="flex justify-between">
+                <span class="text-gray-600">Type:</span>
+                <span class="font-mono bg-white px-2 py-1 rounded">${profile.data_source.type}</span>
+              </div>
+              ${profile.data_source.url ? `
+                <div class="flex justify-between">
+                  <span class="text-gray-600">URL:</span>
+                  <span class="font-mono text-xs bg-white px-2 py-1 rounded">${profile.data_source.url}</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Configuration -->
+          <div class="bg-green-50 rounded-lg p-4">
+            <h3 class="font-semibold text-lg mb-3 flex items-center gap-2">
+              <span>⚙️</span> Billing Configuration
+            </h3>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span class="text-gray-600">Billable Field:</span>
+                <p class="font-mono font-semibold">${profile.configuration.billable_field}</p>
+              </div>
+              <div>
+                <span class="text-gray-600">Field Type:</span>
+                <p class="font-semibold">${profile.configuration.field_type}</p>
+              </div>
+              <div>
+                <span class="text-gray-600">Aggregation:</span>
+                <p class="font-semibold">${profile.configuration.aggregation_method}</p>
+              </div>
+              <div>
+                <span class="text-gray-600">Unit Conversion:</span>
+                <p class="text-xs">
+                  ${profile.configuration.unit_conversion.from} → ${profile.configuration.unit_conversion.to}
+                  <br>(× ${profile.configuration.unit_conversion.multiplier})
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pricing -->
+          <div class="bg-purple-50 rounded-lg p-4">
+            <h3 class="font-semibold text-lg mb-3 flex items-center gap-2">
+              <span>💰</span> Pricing
+            </h3>
+            <div class="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <span class="text-gray-600">Policy:</span>
+                <p class="font-semibold">${formatPolicy(profile.billing.policy)}</p>
+              </div>
+              <div>
+                <span class="text-gray-600">Rate per Unit:</span>
+                <p class="font-semibold text-green-600">$${profile.billing.rate_per_unit.toFixed(2)}</p>
+              </div>
+              ${profile.billing.maintenance_fee ? `
+                <div>
+                  <span class="text-gray-600">Maintenance Fee:</span>
+                  <p class="font-semibold">$${profile.billing.maintenance_fee.toFixed(2)}</p>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Company & Client -->
+          <div class="grid grid-cols-2 gap-4">
+            <div class="border border-gray-200 rounded-lg p-4">
+              <h4 class="font-semibold mb-2">From (Your Company)</h4>
+              <div class="text-xs space-y-1 text-gray-700">
+                <p><strong>${profile.company.name}</strong></p>
+                <p>${profile.company.email}</p>
+                ${profile.company.phone ? `<p>${profile.company.phone}</p>` : ''}
+                ${profile.company.gst ? `<p>GST: ${profile.company.gst}</p>` : ''}
+              </div>
+            </div>
+            <div class="border border-gray-200 rounded-lg p-4">
+              <h4 class="font-semibold mb-2">To (Client)</h4>
+              <div class="text-xs space-y-1 text-gray-700">
+                <p><strong>${profile.client.name}</strong></p>
+                <p>${profile.client.email}</p>
+                ${profile.client.phone ? `<p>${profile.client.phone}</p>` : ''}
+                ${profile.client.gst ? `<p>GST: ${profile.client.gst}</p>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <!-- Metadata -->
+          <div class="text-xs text-gray-500 border-t border-gray-200 pt-4">
+            <p>Profile ID: ${profile.id}</p>
+            <p>Created: ${new Date(profile.created_at).toLocaleString()}</p>
+          </div>
+
+        </div>
+      `;
+    }
+
+    // Quick generate bill
+    async function quickGenerate(profileId) {
+      if (confirm('Generate bill for previous month?')) {
+        try {
+          const response = await fetch(`/api/generate-bill/${profileId}`, {
+            method: 'GET'
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            alert('✅ Bill generated successfully!\n\nTotal: $' + data.bill.calculation.grand_total.toFixed(2));
+            // Could redirect to bill view page
+          } else {
+            alert('Error: ' + data.message);
+          }
+        } catch (error) {
+          alert('Error generating bill: ' + error.message);
+        }
+      }
+    }
+
+    // Generate bill from modal
+    function generateBill() {
+      if (selectedProfileId) {
+        quickGenerate(selectedProfileId);
+      }
+    }
+
+    // Edit profile
+    function editProfile() {
+      alert('Edit functionality coming soon!\nProfile ID: ' + selectedProfileId);
+      // TODO: Implement edit flow
+    }
+
+    // Delete profile
+    async function deleteProfile() {
+      if (!selectedProfileId) return;
+      
+      if (confirm('Are you sure you want to delete this profile? This action cannot be undone.')) {
+        try {
+          const response = await fetch(`/api/profiles/${selectedProfileId}`, {
+            method: 'DELETE'
+          });
+          
+          const data = await response.json();
+          
+          if (data.success) {
+            alert('✅ Profile deleted successfully');
+            closeModal();
+            await loadProfiles();
+          } else {
+            alert('Error: ' + data.message);
+          }
+        } catch (error) {
+          alert('Error deleting profile: ' + error.message);
+        }
+      }
+    }
+
+    // Close modal
+    function closeModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      selectedProfileId = null;
+    }
+
+    // Create new profile
+    function createNewProfile() {
+      window.location.href = '/onboarding';
+    }
+
+    // Close modal on background click
+    document.getElementById('detail-modal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeModal();
+      }
+    });
+  </script>
+</body>
+</html>

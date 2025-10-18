@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data Discovery - Billing Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css">
+  <style>
+    .field-card { transition: all 0.3s ease; }
+    .field-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .confidence-bar { transition: width 0.5s ease; }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <div class="container mx-auto px-4 py-8 max-w-7xl">
+    
+    <!-- Header -->
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-bold text-gray-800 mb-2">🔍 Data Discovery</h1>
+      <p class="text-gray-600">Connect your data source and let AI analyze it for billing</p>
+    </div>
+
+    <!-- Step 1: Source Selection -->
+    <div id="step-source" class="bg-white rounded-xl shadow-lg p-8 mb-6">
+      <h2 class="text-2xl font-semibold mb-6 text-gray-800">Step 1: Choose Your Data Source</h2>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="source-option p-6 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition" data-source="json_api">
+          <div class="text-4xl mb-3 text-center">🔌</div>
+          <h3 class="font-semibold text-center">JSON API</h3>
+          <p class="text-sm text-gray-600 text-center mt-2">REST API endpoint</p>
+        </div>
+        
+        <div class="source-option p-6 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition" data-source="csv">
+          <div class="text-4xl mb-3 text-center">📄</div>
+          <h3 class="font-semibold text-center">CSV File</h3>
+          <p class="text-sm text-gray-600 text-center mt-2">Upload CSV file</p>
+        </div>
+        
+        <div class="source-option p-6 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition" data-source="excel">
+          <div class="text-4xl mb-3 text-center">📊</div>
+          <h3 class="font-semibold text-center">Excel File</h3>
+          <p class="text-sm text-gray-600 text-center mt-2">Upload .xlsx/.xls</p>
+        </div>
+        
+        <div class="source-option p-6 border-2 border-gray-200 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition" data-source="json_file">
+          <div class="text-4xl mb-3 text-center">📋</div>
+          <h3 class="font-semibold text-center">JSON File</h3>
+          <p class="text-sm text-gray-600 text-center mt-2">Upload JSON file</p>
+        </div>
+      </div>
+
+      <!-- API Input Form -->
+      <div id="form-json_api" class="source-form hidden">
+        <h3 class="font-semibold mb-4 text-lg">Configure API Connection</h3>
+        <div class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium mb-2">API Endpoint URL *</label>
+            <input type="url" id="api-url" placeholder="https://api.example.com/data" class="w-full border-2 border-gray-300 rounded-lg p-3 focus:border-blue-500 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-2">Authorization Token (Optional)</label>
+            <input type="text" id="api-token" placeholder="Bearer token or API key" class="w-full border-2 border-gray-300 rounded-lg p-3 focus:border-blue-500 focus:outline-none">
+          </div>
+          <button onclick="analyzeAPI()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium">
+            🔍 Analyze API Data
+          </button>
+        </div>
+      </div>
+
+      <!-- CSV Upload Form -->
+      <div id="form-csv" class="source-form hidden">
+        <h3 class="font-semibold mb-4 text-lg">Upload CSV File</h3>
+        <div class="space-y-4">
+          <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+            <input type="file" id="csv-file" accept=".csv" class="hidden" onchange="handleFileSelect('csv')">
+            <label for="csv-file" class="cursor-pointer">
+              <div class="text-4xl mb-2">📄</div>
+              <p class="text-gray-600">Click to upload or drag and drop</p>
+              <p class="text-sm text-gray-500 mt-1">CSV files only</p>
+            </label>
+          </div>
+          <div id="csv-filename" class="hidden text-sm text-gray-600"></div>
+          <button onclick="analyzeCSV()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium hidden" id="csv-analyze-btn">
+            🔍 Analyze CSV Data
+          </button>
+        </div>
+      </div>
+
+      <!-- Excel Upload Form -->
+      <div id="form-excel" class="source-form hidden">
+        <h3 class="font-semibold mb-4 text-lg">Upload Excel File</h3>
+        <div class="space-y-4">
+          <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+            <input type="file" id="excel-file" accept=".xlsx,.xls" class="hidden" onchange="handleFileSelect('excel')">
+            <label for="excel-file" class="cursor-pointer">
+              <div class="text-4xl mb-2">📊</div>
+              <p class="text-gray-600">Click to upload or drag and drop</p>
+              <p class="text-sm text-gray-500 mt-1">Excel files (.xlsx, .xls)</p>
+            </label>
+          </div>
+          <div id="excel-filename" class="hidden text-sm text-gray-600"></div>
+          <button onclick="analyzeExcel()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium hidden" id="excel-analyze-btn">
+            🔍 Analyze Excel Data
+          </button>
+        </div>
+      </div>
+
+      <!-- JSON File Upload Form -->
+      <div id="form-json_file" class="source-form hidden">
+        <h3 class="font-semibold mb-4 text-lg">Upload JSON File</h3>
+        <div class="space-y-4">
+          <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+            <input type="file" id="json_file-file" accept=".json" class="hidden" onchange="handleFileSelect('json_file')">
+            <label for="json_file-file" class="cursor-pointer">
+              <div class="text-4xl mb-2">📋</div>
+              <p class="text-gray-600">Click to upload or drag and drop</p>
+              <p class="text-sm text-gray-500 mt-1">JSON files only</p>
+            </label>
+          </div>
+          <div id="json_file-filename" class="hidden text-sm text-gray-600"></div>
+          <button onclick="analyzeJSON()" class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition font-medium hidden" id="json_file-analyze-btn">
+            🔍 Analyze JSON Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white rounded-xl p-8 max-w-md">
+        <div class="spinner border-4 border-blue-200 border-t-blue-600 rounded-full w-16 h-16 mx-auto mb-4"></div>
+        <p class="text-center text-gray-700 font-medium">Analyzing your data...</p>
+        <p class="text-center text-sm text-gray-500 mt-2">This may take a few seconds</p>
+      </div>
+    </div>
+
+    <!-- Step 2: Analysis Results -->
+    <div id="step-results" class="hidden">
+      
+      <!-- Sample Data Preview -->
+      <div class="bg-white rounded-xl shadow-lg p-8 mb-6">
+        <h2 class="text-2xl font-semibold mb-4 text-gray-800">📊 Sample Data Preview</h2>
+        <div class="overflow-x-auto">
+          <div id="sample-data-container" class="text-sm"></div>
+        </div>
+      </div>
+
+      <!-- AI Suggestions -->
+      <div class="bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl shadow-lg p-8 mb-6">
+        <h2 class="text-2xl font-semibold mb-4 text-gray-800">🤖 AI Suggestions</h2>
+        <div id="suggestions-container"></div>
+      </div>
+
+      <!-- Field Analysis -->
+      <div class="bg-white rounded-xl shadow-lg p-8 mb-6">
+        <h2 class="text-2xl font-semibold mb-6 text-gray-800">🔬 Detailed Field Analysis</h2>
+        <div class="mb-4 flex gap-2 flex-wrap">
+          <button onclick="filterFields('all')" class="filter-btn px-4 py-2 rounded-lg bg-blue-600 text-white">All Fields</button>
+          <button onclick="filterFields('number')" class="filter-btn px-4 py-2 rounded-lg bg-gray-200">Numbers</button>
+          <button onclick="filterFields('date')" class="filter-btn px-4 py-2 rounded-lg bg-gray-200">Dates</button>
+          <button onclick="filterFields('string')" class="filter-btn px-4 py-2 rounded-lg bg-gray-200">Text</button>
+          <button onclick="filterFields('billable')" class="filter-btn px-4 py-2 rounded-lg bg-gray-200">Billable Candidates</button>
+        </div>
+        <div id="fields-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- Next Steps -->
+      <div class="bg-white rounded-xl shadow-lg p-8">
+        <h2 class="text-2xl font-semibold mb-4 text-gray-800">✨ Next Steps</h2>
+        <p class="text-gray-600 mb-4">Ready to configure billing based on this analysis?</p>
+        <div class="flex gap-4">
+          <button onclick="proceedToConfiguration()" class="bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition font-medium">
+            ➡️ Continue to Configuration
+          </button>
+          <button onclick="resetAnalysis()" class="bg-gray-200 text-gray-700 px-6 py-3 rounded-lg hover:bg-gray-300 transition font-medium">
+            🔄 Analyze Different Data
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let currentSourceType = null;
+    let analysisResults = null;
+    let currentFilter = 'all';
+
+    // Source selection
+    document.querySelectorAll('.source-option').forEach(option => {
+      option.addEventListener('click', function() {
+        // Remove active class from all
+        document.querySelectorAll('.source-option').forEach(opt => {
+          opt.classList.remove('border-blue-500', 'bg-blue-50');
+        });
+        
+        // Add active class to clicked
+        this.classList.add('border-blue-500', 'bg-blue-50');
+        
+        // Hide all forms
+        document.querySelectorAll('.source-form').forEach(form => {
+          form.classList.add('hidden');
+        });
+        
+        // Show selected form
+        currentSourceType = this.dataset.source;
+        document.getElementById(`form-${currentSourceType}`).classList.remove('hidden');
+      });
+    });
+
+    // File selection handler
+    function handleFileSelect(type) {
+      const fileInput = document.getElementById(`${type}-file`);
+      const filenameDiv = document.getElementById(`${type}-filename`);
+      const analyzeBtn = document.getElementById(`${type}-analyze-btn`);
+      
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        filenameDiv.textContent = `Selected: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`;
+        filenameDiv.classList.remove('hidden');
+        analyzeBtn.classList.remove('hidden');
+      }
+    }
+
+    // Analysis functions
+    async function analyzeAPI() {
+      const url = document.getElementById('api-url').value;
+      const token = document.getElementById('api-token').value;
+      
+      if (!url) {
+        alert('Please enter an API URL');
+        return;
+      }
+      
+      showLoading();
+      
+      try {
+        const formData = new FormData();
+        formData.append('url', url);
+        if (token) formData.append('auth_token', token);
+        formData.append('sample_size', '10');
+        
+        const response = await fetch('/api/data-discovery/analyze-api', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.detail || 'Analysis failed');
+        }
+        
+        const data = await response.json();
+        displayResults(data);
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function analyzeCSV() {
+      const fileInput = document.getElementById('csv-file');
+      
+      if (!fileInput.files.length) {
+        alert('Please select a CSV file');
+        return;
+      }
+      
+      showLoading();
+      
+      try {
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        formData.append('sample_size', '10');
+        
+        const response = await fetch('/api/data-discovery/analyze-csv', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.detail || 'Analysis failed');
+        }
+        
+        const data = await response.json();
+        displayResults(data);
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function analyzeExcel() {
+      const fileInput = document.getElementById('excel-file');
+      
+      if (!fileInput.files.length) {
+        alert('Please select an Excel file');
+        return;
+      }
+      
+      showLoading();
+      
+      try {
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        formData.append('sample_size', '10');
+        
+        const response = await fetch('/api/data-discovery/analyze-excel', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.detail || 'Analysis failed');
+        }
+        
+        const data = await response.json();
+        displayResults(data);
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function analyzeJSON() {
+      const fileInput = document.getElementById('json_file-file');
+      
+      if (!fileInput.files.length) {
+        alert('Please select a JSON file');
+        return;
+      }
+      
+      showLoading();
+      
+      try {
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        formData.append('sample_size', '10');
+        
+        const response = await fetch('/api/data-discovery/analyze-json-file', {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.detail || 'Analysis failed');
+        }
+        
+        const data = await response.json();
+        displayResults(data);
+      } catch (error) {
+        alert(`Error: ${error.message}`);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function displayResults(data) {
+      analysisResults = data;
+      
+      // Hide step 1, show step 2
+      document.getElementById('step-source').classList.add('hidden');
+      document.getElementById('step-results').classList.remove('hidden');
+      
+      // Display sample data
+      displaySampleData(data.sample_data);
+      
+      // Display AI suggestions
+      displaySuggestions(data.analysis.suggestions);
+      
+      // Display field analysis
+      displayFields(data.analysis.fields);
+      
+      // Scroll to results
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function displaySampleData(sampleData) {
+      const container = document.getElementById('sample-data-container');
+      
+      if (!sampleData || sampleData.length === 0) {
+        container.innerHTML = '<p class="text-gray-500">No sample data available</p>';
+        return;
+      }
+      
+      const keys = Object.keys(sampleData[0]);
+      
+      let html = '<table class="min-w-full border-collapse">';
+      html += '<thead><tr class="bg-gray-100">';
+      keys.forEach(key => {
+        html += `<th class="border border-gray-300 px-4 py-2 text-left">${key}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+      
+      sampleData.forEach((row, idx) => {
+        html += `<tr class="${idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}">`;
+        keys.forEach(key => {
+          const value = row[key];
+          const displayValue = value === null ? '<span class="text-gray-400">null</span>' : value;
+          html += `<td class="border border-gray-300 px-4 py-2">${displayValue}</td>`;
+        });
+        html += '</tr>';
+      });
+      
+      html += '</tbody></table>';
+      container.innerHTML = html;
+    }
+
+    function displaySuggestions(suggestions) {
+      const container = document.getElementById('suggestions-container');
+      let html = '';
+      
+      if (suggestions.billable_field) {
+        const conf = (suggestions.billable_field.confidence * 100).toFixed(0);
+        html += `
+          <div class="bg-white rounded-lg p-6 mb-4 shadow">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <h3 class="font-semibold text-lg">💰 Suggested Billable Field</h3>
+                <p class="text-2xl font-bold text-blue-600 mt-2">${suggestions.billable_field.field_name}</p>
+              </div>
+              <div class="text-right">
+                <div class="text-sm text-gray-600">Confidence</div>
+                <div class="text-2xl font-bold text-green-600">${conf}%</div>
+              </div>
+            </div>
+            <div class="bg-gray-100 rounded p-3">
+              <p class="text-sm text-gray-700">${suggestions.billable_field.reason}</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      if (suggestions.unit_conversion) {
+        const conv = suggestions.unit_conversion;
+        html += `
+          <div class="bg-white rounded-lg p-6 mb-4 shadow">
+            <h3 class="font-semibold text-lg mb-3">🔄 Suggested Unit Conversion</h3>
+            <div class="grid grid-cols-3 gap-4 items-center">
+              <div class="text-center">
+                <div class="text-sm text-gray-600">From</div>
+                <div class="text-xl font-bold">${conv.from_unit}</div>
+              </div>
+              <div class="text-center">
+                <div class="text-3xl">→</div>
+                <div class="text-sm text-gray-600 mt-1">× ${conv.multiplier}</div>
+              </div>
+              <div class="text-center">
+                <div class="text-sm text-gray-600">To</div>
+                <div class="text-xl font-bold">${conv.to_unit}</div>
+              </div>
+            </div>
+            <div class="bg-gray-100 rounded p-3 mt-3">
+              <p class="text-sm text-gray-700">${conv.reason}</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      if (suggestions.aggregation_method) {
+        const agg = suggestions.aggregation_method;
+        html += `
+          <div class="bg-white rounded-lg p-6 mb-4 shadow">
+            <h3 class="font-semibold text-lg mb-3">📊 Suggested Aggregation</h3>
+            <p class="text-2xl font-bold text-purple-600">${agg.method.toUpperCase()}</p>
+            <div class="bg-gray-100 rounded p-3 mt-3">
+              <p class="text-sm text-gray-700">${agg.reason}</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      if (suggestions.billing_policy) {
+        const policy = suggestions.billing_policy;
+        html += `
+          <div class="bg-white rounded-lg p-6 shadow">
+            <h3 class="font-semibold text-lg mb-3">💳 Suggested Billing Policy</h3>
+            <p class="text-2xl font-bold text-indigo-600">${policy.policy.replace('_', ' ').toUpperCase()}</p>
+            <div class="bg-gray-100 rounded p-3 mt-3">
+              <p class="text-sm text-gray-700">${policy.reason}</p>
+            </div>
+          </div>
+        `;
+      }
+      
+      container.innerHTML = html || '<p class="text-gray-500">No suggestions available</p>';
+    }
+
+    function displayFields(fields) {
+      const container = document.getElementById('fields-container');
+      
+      const filteredFields = fields.filter(field => {
+        if (currentFilter === 'all') return true;
+        if (currentFilter === 'billable') return field.is_billable_candidate;
+        return field.type === currentFilter;
+      });
+      
+      let html = '';
+      
+      filteredFields.forEach(field => {
+        const typeIcon = {
+          'number': '🔢',
+          'date': '📅',
+          'string': '📝',
+          'boolean': '✓'
+        }[field.type] || '❓';
+        
+        const confidence = (field.billable_confidence * 100).toFixed(0);
+        const confColor = field.billable_confidence > 0.7 ? 'bg-green-500' : 
+                         field.billable_confidence > 0.4 ? 'bg-yellow-500' : 'bg-gray-300';
+        
+        html += `
+          <div class="field-card bg-white rounded-lg p-4 border-2 border-gray-200">
+            <div class="flex items-start justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="text-2xl">${typeIcon}</span>
+                <div>
+                  <h4 class="font-semibold text-gray-800">${field.name}</h4>
+                  <p class="text-xs text-gray-500">${field.type}</p>
+                </div>
+              </div>
+              ${field.is_billable_candidate ? '<span class="text-xs bg-green-100 text-green-700 px-2 py-1 rounded">Billable</span>' : ''}
+            </div>
+            
+            ${field.billable_confidence > 0 ? `
+              <div class="mb-3">
+                <div class="text-xs text-gray-600 mb-1">Billable Confidence: ${confidence}%</div>
+                <div class="w-full bg-gray-200 rounded-full h-2">
+                  <div class="confidence-bar ${confColor} h-2 rounded-full" style="width: ${confidence}%"></div>
+                </div>
+              </div>
+            ` : ''}
+            
+            <div class="text-sm space-y-1">
+              ${field.min !== undefined ? `<p><span class="text-gray-600">Min:</span> <span class="font-mono">${field.min}</span></p>` : ''}
+              ${field.max !== undefined ? `<p><span class="text-gray-600">Max:</span> <span class="font-mono">${field.max}</span></p>` : ''}
+              ${field.avg !== undefined ? `<p><span class="text-gray-600">Avg:</span> <span class="font-mono">${field.avg.toFixed(2)}</span></p>` : ''}
+              ${field.null_count > 0 ? `<p><span class="text-gray-600">Nulls:</span> ${field.null_count}</p>` : ''}
+            </div>
+            
+            <div class="mt-3 pt-3 border-t border-gray-200">
+              <p class="text-xs text-gray-600">Sample values:</p>
+              <p class="text-xs font-mono text-gray-800 mt-1 truncate">${JSON.stringify(field.sample_values)}</p>
+            </div>
+            
+            ${field.suggested_usage ? `
+              <div class="mt-2">
+                <span class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">${field.suggested_usage.replace('_', ' ')}</span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+      
+      container.innerHTML = html || '<p class="col-span-full text-center text-gray-500">No fields match the current filter</p>';
+    }
+
+    function filterFields(type) {
+      currentFilter = type;
+      
+      // Update button styles
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white');
+        btn.classList.add('bg-gray-200');
+      });
+      event.target.classList.remove('bg-gray-200');
+      event.target.classList.add('bg-blue-600', 'text-white');
+      
+      // Re-render fields
+      if (analysisResults) {
+        displayFields(analysisResults.analysis.fields);
+      }
+    }
+
+    function showLoading() {
+      document.getElementById('loading').classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      document.getElementById('loading').classList.add('hidden');
+    }
+
+    function proceedToConfiguration() {
+      // Store analysis results in sessionStorage for next page
+      sessionStorage.setItem('analysisResults', JSON.stringify(analysisResults));
+      
+      // Redirect to configuration wizard
+      window.location.href = '/wizard';
+    }
+
+    function resetAnalysis() {
+      // Hide results, show source selection
+      document.getElementById('step-results').classList.add('hidden');
+      document.getElementById('step-source').classList.remove('hidden');
+      
+      // Reset forms
+      document.querySelectorAll('.source-option').forEach(opt => {
+        opt.classList.remove('border-blue-500', 'bg-blue-50');
+      });
+      document.querySelectorAll('.source-form').forEach(form => {
+        form.classList.add('hidden');
+      });
+      
+      // Clear inputs
+      document.querySelectorAll('input[type="text"], input[type="url"], input[type="file"]').forEach(input => {
+        input.value = '';
+      });
+      
+      // Reset state
+      currentSourceType = null;
+      analysisResults = null;
+      currentFilter = 'all';
+      
+      // Scroll to top
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
